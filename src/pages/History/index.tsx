@@ -1,11 +1,12 @@
-import React, { useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useContext, useMemo, useState } from 'react';
 import { RefreshControl } from 'react-native';
 import { useTheme } from 'styled-components/native';
 import ScreenContainer from '../../components/ScreenContainer';
 import ScreenHeader from '../../components/ScreenHeader';
 import HideValuesAction from '../../components/ScreenHeader/CommonActions/HideValuesAction';
 import Text from '../../components/Text';
-import AppContext from '../../contexts/AppContext';
+import AppContext, { MonthlyBalance } from '../../contexts/AppContext';
+import useMonthlyTransactions from '../../hooks/useMonthlyTransactions';
 import { getCurrentYear } from '../../utils/date';
 import AnnualBalanceItem from './AnnualBalanceItem';
 import MonthlyBalanceItem from './MonthlyBalanceItem';
@@ -19,13 +20,26 @@ const CURRENT_YEAR = getCurrentYear();
 const History: React.FC = () => {
   const [isLoadingMore, setLoadingMore] = useState(false);
 
-  const {
-    monthlyBalances,
-    fetchMonthlyBalancesPage,
-    fetchingMonthlyBalances,
-    currentMonthlyBalancesPage,
-    setCurrentMonthlyBalancesPage,
-  } = useContext(AppContext);
+  const { wallets } = useContext(AppContext);
+  const { months, isLoading, loadMore, refresh } = useMonthlyTransactions(ITEMS_PER_PAGE);
+
+  const monthlyBalances = useMemo<MonthlyBalance[]>(() => {
+    if (wallets.length === 0) {
+      return [];
+    }
+
+    return months.map(({ date, transactions }) => {
+      const incomes = transactions
+        .filter((transaction) => transaction.type === 'INCOME' && !transaction.ignore)
+        .reduce((total, transaction) => total + transaction.amount, 0);
+
+      const expenses = transactions
+        .filter((transaction) => transaction.type === 'EXPENSE' && !transaction.ignore)
+        .reduce((total, transaction) => total + Math.abs(transaction.amount), 0);
+
+      return { date, incomes, expenses };
+    });
+  }, [months, wallets.length]);
 
   const theme = useTheme();
 
@@ -63,27 +77,13 @@ const History: React.FC = () => {
     }, [] as AnnualBalance[]);
   }, [monthlyBalances]);
 
-  const fetchPage = useCallback(
-    async (page: number) => {
-      await fetchMonthlyBalancesPage(ITEMS_PER_PAGE, page);
-      setCurrentMonthlyBalancesPage(page + 1);
-    },
-    [fetchMonthlyBalancesPage, setCurrentMonthlyBalancesPage],
-  );
-
-  useEffect(() => {
-    if (currentMonthlyBalancesPage === 0) {
-      fetchPage(0);
-    }
-  }, [currentMonthlyBalancesPage, fetchPage]);
-
   const renderItemSeparator = useCallback(() => <StyledDivider />, []);
 
   const handleLoadMore = useCallback(async () => {
     setLoadingMore(true);
-    await fetchPage(currentMonthlyBalancesPage);
+    await loadMore();
     setLoadingMore(false);
-  }, [currentMonthlyBalancesPage, fetchPage]);
+  }, [loadMore]);
 
   const renderSectionFooter = useCallback(
     (section: AnnualBalance) => {
@@ -95,18 +95,14 @@ const History: React.FC = () => {
   const renderFooter = useCallback(
     () =>
       monthlyBalances.length > 0 ? (
-        <StyledButton onPress={handleLoadMore} isLoading={fetchingMonthlyBalances}>
+        <StyledButton onPress={handleLoadMore} isLoading={isLoading}>
           <Text typography="title" color="textWhite">
             Ver mais
           </Text>
         </StyledButton>
       ) : null,
-    [handleLoadMore, fetchingMonthlyBalances, monthlyBalances],
+    [handleLoadMore, isLoading, monthlyBalances],
   );
-
-  const handleRefresh = useCallback(async () => {
-    fetchPage(0);
-  }, [fetchPage]);
 
   return (
     <ScreenContainer>
@@ -114,8 +110,8 @@ const History: React.FC = () => {
       <StyledSectionList
         refreshControl={
           <RefreshControl
-            refreshing={fetchingMonthlyBalances && !isLoadingMore}
-            onRefresh={handleRefresh}
+            refreshing={isLoading && !isLoadingMore}
+            onRefresh={refresh}
             colors={[theme.colors.primary]}
           />
         }

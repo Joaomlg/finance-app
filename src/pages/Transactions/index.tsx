@@ -7,7 +7,7 @@ import HideValuesAction from '../../components/ScreenHeader/CommonActions/HideVa
 import ScreenTabs, { TabProps } from '../../components/ScreenTabs';
 import AppContext from '../../contexts/AppContext';
 import useBottomSheet from '../../hooks/useBottomSheet';
-import { Category, Transaction, TransactionType } from '../../models';
+import { Category, CategoryType, Transaction, TransactionType } from '../../models';
 import { StackRouteParamList } from '../../routes/stack.routes';
 import { getCategoryById, getDefaultCategoryByType } from '../../utils/category';
 import { formatMonthYearDate } from '../../utils/date';
@@ -18,10 +18,14 @@ import {
   DEFAULT_TRANSACTION_FILTERS,
   filterTransactions,
   TransactionFilters,
-  UNCATEGORIZED_ID,
 } from '../../utils/transaction';
 import TransactionFilterSheet from './TransactionFilterSheet';
 import TransactionList from './TransactionList';
+
+const TAB_KEY_BY_TYPE: Record<CategoryType, string> = {
+  INCOME: 'incomes',
+  EXPENSE: 'expenses',
+};
 
 const Transactions: React.FC<NativeStackScreenProps<StackRouteParamList, 'transactions'>> = ({
   route,
@@ -29,6 +33,7 @@ const Transactions: React.FC<NativeStackScreenProps<StackRouteParamList, 'transa
 }) => {
   const categoryId = route.params?.categoryId;
   const walletId = route.params?.walletId;
+  const type = route.params?.type;
 
   const [filters, setFilters] = useState<TransactionFilters>(DEFAULT_TRANSACTION_FILTERS);
 
@@ -65,16 +70,8 @@ const Transactions: React.FC<NativeStackScreenProps<StackRouteParamList, 'transa
     const categories = new Map<string, Category>();
 
     const addCategory = (id?: string) => {
-      const category = getCategoryById(id);
-
-      if (category) {
-        categories.set(category.id, category);
-      } else {
-        categories.set(UNCATEGORIZED_ID, {
-          ...getDefaultCategoryByType('EXPENSE'),
-          id: UNCATEGORIZED_ID,
-        });
-      }
+      const category = getCategoryById(id) ?? getDefaultCategoryByType('EXPENSE');
+      categories.set(category.id, category);
     };
 
     transactions.forEach((transaction) => addCategory(transaction.categoryId));
@@ -156,7 +153,11 @@ const Transactions: React.FC<NativeStackScreenProps<StackRouteParamList, 'transa
             },
           ]}
         />
-        <ScreenTabs tabs={tabs} renderScene={renderScene} />
+        <ScreenTabs
+          tabs={tabs}
+          renderScene={renderScene}
+          initialTabKey={type && TAB_KEY_BY_TYPE[type]}
+        />
       </ScreenContainer>
       <ScreenFloatingButton
         actions={[

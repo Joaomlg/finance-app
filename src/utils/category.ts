@@ -3,6 +3,8 @@ import light from '../theme/light';
 
 const PRESET_CATEGORY_ID_PREFIX = 'finance-app-category-';
 
+export const UNCATEGORIZED_ID = 'UNCATEGORIZED';
+
 export const getCategoryById = (id?: string) => {
   if (!id || !id.startsWith(PRESET_CATEGORY_ID_PREFIX)) {
     return;
@@ -19,6 +21,7 @@ export const getCategoryById = (id?: string) => {
 
 export const getDefaultCategoryByType = (type: CategoryType) => {
   return {
+    id: UNCATEGORIZED_ID,
     name: 'Sem categoria',
     icon: type === 'EXPENSE' ? 'shopping-cart' : 'attach-money',
     color: type === 'EXPENSE' ? light.colors.expense : light.colors.income,

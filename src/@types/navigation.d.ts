@@ -17,14 +17,16 @@ export declare global {
           }
         | undefined;
       manualConnect: undefined;
-      transactions: { categoryId?: string; walletId?: string } | undefined;
+      transactions:
+        | { categoryId?: string; walletId?: string; type?: 'EXPENSE' | 'INCOME' }
+        | undefined;
       transaction: { transactionId: string };
       setTransaction: { transactionType: string; transactionId?: string };
       history: undefined;
       settings: undefined;
       categories: undefined;
       analysis: undefined;
-      categoryHistory: { categoryId: string };
+      categoryHistory: { categoryId: string; type?: 'EXPENSE' | 'INCOME' };
     }
   }
 }

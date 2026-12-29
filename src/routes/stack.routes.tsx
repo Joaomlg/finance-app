@@ -1,5 +1,6 @@
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import React from 'react';
+import { CategoryType } from '../models';
 import Analysis from '../pages/Analysis';
 import Categories from '../pages/Categories';
 import CategoryHistory from '../pages/CategoryHistory';
@@ -26,14 +27,14 @@ export type StackRouteParamList = {
   'connect/pluggy': { updateConnectionId?: string };
   'connect/belvo': { updateConnectionId?: string };
   manualConnect: undefined;
-  transactions: { categoryId?: string; walletId?: string } | undefined;
+  transactions: { categoryId?: string; walletId?: string; type?: CategoryType } | undefined;
   transaction: { transactionId: string };
   setTransaction: { transactionType: string; transactionId?: string };
   history: undefined;
   settings: undefined;
   categories: undefined;
   analysis: undefined;
-  categoryHistory: { categoryId: string };
+  categoryHistory: { categoryId: string; type?: CategoryType };
 };
 
 const { Screen, Navigator, Group } = createNativeStackNavigator<StackRouteParamList>();

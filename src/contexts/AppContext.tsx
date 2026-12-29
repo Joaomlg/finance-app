@@ -1,6 +1,6 @@
 import * as FileSystem from 'expo-file-system';
 import moment, { Moment } from 'moment';
-import React, { createContext, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
 import Toast from 'react-native-toast-message';
 import LoadingModal from '../components/LoadingModal';
@@ -8,8 +8,7 @@ import { Transaction, Wallet, WalletGroup } from '../models';
 import Provider from '../models/provider';
 import { transactionRepository, walletGroupRepository, walletRepository } from '../repositories';
 import { getProviderService } from '../services/providerServiceFactory';
-import { range } from '../utils/array';
-import { CURRENT_MONTH, NOW } from '../utils/date';
+import { getMonthKey, NOW } from '../utils/date';
 import { RecursivePartial } from '../utils/type';
 
 export type MonthlyBalance = {
@@ -17,6 +16,8 @@ export type MonthlyBalance = {
   incomes: number;
   expenses: number;
 };
+
+export type TransactionsByMonth = Record<string, Transaction[]>;
 
 export type AppContextValue = {
   date: Moment;
@@ -58,14 +59,30 @@ export type AppContextValue = {
   totalInvoice: number;
   totalInvestment: number;
 
-  monthlyBalances: MonthlyBalance[];
-  fetchMonthlyBalancesPage: (itemsPerPage: number, currentPage: number) => Promise<void>;
-  fetchingMonthlyBalances: boolean;
-  currentMonthlyBalancesPage: number;
-  setCurrentMonthlyBalancesPage: (value: number) => void;
+  transactionsByMonth: TransactionsByMonth;
+  loadMonths: (dates: Moment[]) => Promise<void>;
+  refreshMonths: (dates: Moment[]) => Promise<void>;
 
   exportTransactions: () => Promise<void>;
 };
+
+type MonthSubscription = {
+  unsubscribe: () => void;
+  loaded: Promise<void>;
+};
+
+const NO_TRANSACTIONS: Transaction[] = [];
+
+const getMonthQueryOptions = (date: Moment): transactionRepository.TransactionQueryOptions => ({
+  interval: {
+    startDate: date.clone().startOf('month').toDate(),
+    endDate: date.clone().endOf('month').toDate(),
+  },
+  order: {
+    by: 'date',
+    direction: 'desc',
+  },
+});
 
 const AppContext = createContext({} as AppContextValue);
 
@@ -82,27 +99,15 @@ export const AppContextProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const [walletGroups, setWalletGroups] = useState([] as WalletGroup[]);
   const [fetchingWalletGroups, setFetchingWalletGroups] = useState(false);
 
-  const [transactions, setTransactions] = useState([] as Transaction[]);
-  const [fetchingTransactions, setFetchingTransactions] = useState(false);
+  const [transactionsByMonth, setTransactionsByMonth] = useState<TransactionsByMonth>({});
+  const monthSubscriptions = useRef(new Map<string, MonthSubscription>());
+  const [loadingSelectedMonth, setLoadingSelectedMonth] = useState(false);
+  const [updatingTransactions, setFetchingTransactions] = useState(false);
 
-  const [monthlyBalances, setMonthlyBalances] = useState([] as MonthlyBalance[]);
-  const [fetchingMonthlyBalances, setFetchingMonthlyBalances] = useState(false);
-  const [currentMonthlyBalancesPage, setCurrentMonthlyBalancesPage] = useState(0);
-
-  const transactionQueryOptions = useMemo(
-    () =>
-      ({
-        interval: {
-          startDate: date.startOf('month').toDate(),
-          endDate: date.endOf('month').toDate(),
-        },
-        order: {
-          by: 'date',
-          direction: 'desc',
-        },
-      } as transactionRepository.TransactionQueryOptions),
-    [date],
-  );
+  const selectedMonthTransactions = transactionsByMonth[getMonthKey(date)];
+  const transactions = selectedMonthTransactions ?? NO_TRANSACTIONS;
+  const fetchingTransactions =
+    updatingTransactions || (loadingSelectedMonth && !selectedMonthTransactions);
 
   const totalBalance = useMemo(
     () =>
@@ -345,12 +350,63 @@ export const AppContextProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     setFetchingWallets(false);
   };
 
+  const loadMonths = useCallback(async (dates: Moment[]) => {
+    const subscriptions = monthSubscriptions.current;
+
+    const subscribe = (month: Moment) => {
+      const key = getMonthKey(month);
+      const current = subscriptions.get(key);
+
+      if (current) {
+        return current.loaded;
+      }
+
+      const subscription = {} as MonthSubscription;
+      subscriptions.set(key, subscription);
+
+      subscription.loaded = new Promise<void>((resolve, reject) => {
+        subscription.unsubscribe = transactionRepository.onTransactionsChange(
+          (transactions) => {
+            setTransactionsByMonth((months) => ({ ...months, [key]: transactions }));
+            resolve();
+          },
+          getMonthQueryOptions(month),
+          (error) => {
+            if (subscriptions.get(key) === subscription) {
+              subscriptions.delete(key);
+            }
+            reject(error);
+          },
+        );
+      });
+
+      return subscription.loaded;
+    };
+
+    await Promise.all(dates.map(subscribe));
+  }, []);
+
+  const refreshMonths = useCallback(
+    async (dates: Moment[]) => {
+      await loadMonths(dates);
+
+      const results = await Promise.all(
+        dates.map((month) => transactionRepository.getTransactions(getMonthQueryOptions(month))),
+      );
+
+      setTransactionsByMonth((months) => ({
+        ...months,
+        ...Object.fromEntries(results.map((result, i) => [getMonthKey(dates[i]), result])),
+      }));
+    },
+    [loadMonths],
+  );
+
   const fetchTransactions = async () => {
     setFetchingTransactions(true);
 
     try {
-      const transactions = await transactionRepository.getTransactions(transactionQueryOptions);
-      setTransactions(transactions);
+      await refreshMonths([date]);
     } catch (error) {
       Toast.show({ type: 'error', text1: 'Não foi possível obter informações das transações!' });
     }
@@ -405,51 +461,6 @@ export const AppContextProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     }
 
     setFetchingTransactions(false);
-  };
-
-  const fetchMonthlyBalancesPage = async (itemsPerPage: number, currentPage: number) => {
-    if (wallets.length === 0) {
-      return;
-    }
-
-    setFetchingMonthlyBalances(true);
-
-    const dates = range(itemsPerPage).map((i) =>
-      CURRENT_MONTH.clone().subtract(i + currentPage * itemsPerPage, 'months'),
-    );
-
-    const results = await Promise.all(
-      dates.map((date) =>
-        transactionRepository.getTransactions({
-          interval: {
-            startDate: date.startOf('month').toDate(),
-            endDate: date.endOf('month').toDate(),
-          },
-          order: {
-            by: 'date',
-            direction: 'desc',
-          },
-        }),
-      ),
-    );
-
-    const newBalances: MonthlyBalance[] = results.map((transactions, index) => {
-      const incomes = transactions
-        .filter((transaction) => transaction.type === 'INCOME' && !transaction.ignore)
-        .reduce((total, transaction) => total + transaction.amount, 0);
-
-      const expenses = transactions
-        .filter((transaction) => transaction.type === 'EXPENSE' && !transaction.ignore)
-        .reduce((total, transaction) => total + Math.abs(transaction.amount), 0);
-
-      return { date: dates[index], incomes, expenses };
-    });
-
-    setMonthlyBalances((current) =>
-      currentPage === 0 ? newBalances : [...current, ...newBalances],
-    );
-
-    setFetchingMonthlyBalances(false);
   };
 
   const exportTransactions = async () => {
@@ -536,15 +547,41 @@ export const AppContextProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   }, [syncWalletGroup, walletGroups]);
 
   useEffect(() => {
-    return transactionRepository.onTransactionsChange(
-      (transactions) => setTransactions(transactions),
-      transactionQueryOptions,
-    );
-  }, [transactionQueryOptions]);
+    let isActive = true;
+
+    const loadSelectedMonth = async () => {
+      setLoadingSelectedMonth(true);
+
+      try {
+        await loadMonths([date]);
+      } catch (error) {
+        if (isActive) {
+          Toast.show({
+            type: 'error',
+            text1: 'Não foi possível obter informações das transações!',
+          });
+        }
+      }
+
+      if (isActive) {
+        setLoadingSelectedMonth(false);
+      }
+    };
+
+    loadSelectedMonth();
+
+    return () => {
+      isActive = false;
+    };
+  }, [date, loadMonths]);
 
   useEffect(() => {
-    setMonthlyBalances([]);
-    setCurrentMonthlyBalancesPage(0);
+    const subscriptions = monthSubscriptions.current;
+
+    return () => {
+      subscriptions.forEach(({ unsubscribe }) => unsubscribe());
+      subscriptions.clear();
+    };
   }, []);
 
   return (
@@ -579,11 +616,9 @@ export const AppContextProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         totalExpenses,
         totalInvoice,
         totalInvestment,
-        monthlyBalances,
-        fetchMonthlyBalancesPage,
-        fetchingMonthlyBalances,
-        currentMonthlyBalancesPage,
-        setCurrentMonthlyBalancesPage,
+        transactionsByMonth,
+        loadMonths,
+        refreshMonths,
         exportTransactions,
       }}
     >

@@ -1,6 +1,8 @@
 import { Transaction, Wallet, WalletType } from '../models';
+import { getCategoryById, UNCATEGORIZED_ID } from './category';
 
-export const UNCATEGORIZED_ID = 'UNCATEGORIZED';
+export const getTransactionCategoryId = (transaction: Transaction) =>
+  getCategoryById(transaction.categoryId)?.id ?? UNCATEGORIZED_ID;
 
 export type TransactionFilters = {
   categoryIds: string[];
@@ -37,7 +39,7 @@ export const filterTransactions = (
 
     if (
       filters.categoryIds.length > 0 &&
-      !filters.categoryIds.includes(transaction.categoryId || UNCATEGORIZED_ID)
+      !filters.categoryIds.includes(getTransactionCategoryId(transaction))
     ) {
       return false;
     }

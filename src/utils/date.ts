@@ -1,4 +1,5 @@
 import moment, { Moment } from 'moment';
+import { range } from './array';
 
 moment.locale('pt-BR');
 
@@ -9,6 +10,11 @@ export const CURRENT_MONTH = moment(NOW).startOf('month');
 export const getMonthStartDay = (date: Moment) => date.startOf('month');
 
 export const getMonthEndDay = (date: Moment) => date.endOf('month');
+
+export const getMonthKey = (date: Moment) => date.format('YYYY-MM');
+
+export const getLastMonths = (count: number) =>
+  range(count).map((i) => CURRENT_MONTH.clone().subtract(i, 'months'));
 
 export const getCurrentYear = () => NOW.year();
 
