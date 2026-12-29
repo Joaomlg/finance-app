@@ -7,6 +7,7 @@ import HideValuesAction from '../../components/ScreenHeader/CommonActions/HideVa
 import ScreenTabs, { TabProps } from '../../components/ScreenTabs';
 import AppContext from '../../contexts/AppContext';
 import { CategoryType, CategoryTypeList } from '../../models';
+import { UNCATEGORIZED_ID } from '../../utils/category';
 import { analysisWalletTabTitle, transactionTypeText } from '../../utils/text';
 import { useNavigation } from '@react-navigation/native';
 
@@ -87,15 +88,20 @@ const Analysis: React.FC = () => {
 
   const hasSelection = selection && selection.id;
 
+  const selectedType =
+    selection?.kind === 'category' && selection.id === UNCATEGORIZED_ID
+      ? (activeTabKey as CategoryType)
+      : undefined;
+
   const navigateToCategoryHistory = () => {
     if (selection?.kind === 'category') {
-      navigation.navigate('categoryHistory', { categoryId: selection.id });
+      navigation.navigate('categoryHistory', { categoryId: selection.id, type: selectedType });
     }
   };
 
   const navigateToTransactions = () => {
     if (selection?.kind === 'category') {
-      navigation.navigate('transactions', { categoryId: selection.id });
+      navigation.navigate('transactions', { categoryId: selection.id, type: selectedType });
     } else if (selection?.kind === 'wallet') {
       navigation.navigate('transactions', { walletId: selection.id });
     }

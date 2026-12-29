@@ -5,6 +5,7 @@ import { CategoryType, Transaction, Wallet, WalletGroup } from '../../models';
 import { adjustColorLightness } from '../../utils/color';
 import { getCategoryById, getDefaultCategoryByType } from '../../utils/category';
 import { walletTypeText } from '../../utils/text';
+import { getTransactionCategoryId } from '../../utils/transaction';
 import { getWalletGroup } from '../../utils/walletGroup';
 import Avatar from '../Avatar';
 import Money from '../Money';
@@ -231,10 +232,6 @@ export const CategoryPieChart: React.FC<CategoryPieChartProps> = ({
   onPress,
   isFocused,
 }) => {
-  const getSegmentId = useCallback(
-    (t: Transaction) => (getCategoryById(t.categoryId) ?? getDefaultCategoryByType(type)).id,
-    [type],
-  );
   const getSegmentName = useCallback(
     (t: Transaction) => (getCategoryById(t.categoryId) ?? getDefaultCategoryByType(type)).name,
     [type],
@@ -248,7 +245,7 @@ export const CategoryPieChart: React.FC<CategoryPieChartProps> = ({
     <TransactionPieChart
       transactions={transactions}
       variant={variant}
-      getSegmentId={getSegmentId}
+      getSegmentId={getTransactionCategoryId}
       getSegmentName={getSegmentName}
       getSegmentColor={getSegmentColor}
       onPress={onPress}

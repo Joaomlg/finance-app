@@ -97,11 +97,12 @@ export const getTransactions = async (options?: TransactionQueryOptions) => {
 export const onTransactionsChange = (
   callback: (transactions: Transaction[]) => void,
   options?: TransactionQueryOptions,
+  onError?: (error: Error) => void,
 ) => {
   const unsubscribe = buildColletionQuery(options).onSnapshot((snap) => {
     const transactions = snap.docs.map((item) => parseTransaction(item.data()));
     callback(transactions);
-  });
+  }, onError);
 
   return unsubscribe;
 };

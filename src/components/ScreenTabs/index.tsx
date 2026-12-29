@@ -12,13 +12,24 @@ export type TabProps = {
 export interface ScreenTabsProps {
   tabs: TabProps[];
   renderScene: (tabKey: string) => React.ReactNode;
+  initialTabKey?: string;
   onTabIndexChange?: (index: number) => void;
 }
 
-const ScreenTabs: React.FC<ScreenTabsProps> = ({ tabs, renderScene, onTabIndexChange }) => {
+const ScreenTabs: React.FC<ScreenTabsProps> = ({
+  tabs,
+  renderScene,
+  initialTabKey,
+  onTabIndexChange,
+}) => {
   const theme = useTheme();
 
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(() =>
+    Math.max(
+      tabs.findIndex(({ key }) => key === initialTabKey),
+      0,
+    ),
+  );
 
   const handleIndexChange = (nextIndex: number) => {
     setIndex(nextIndex);

@@ -1,7 +1,6 @@
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
-import React, { useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useContext, useMemo } from 'react';
 import { ListRenderItemInfo, RefreshControl } from 'react-native';
-import Toast from 'react-native-toast-message';
 import { useTheme } from 'styled-components/native';
 import Icon from '../../components/Icon';
 import Money from '../../components/Money';
@@ -10,12 +9,11 @@ import ScreenHeader from '../../components/ScreenHeader';
 import HideValuesAction from '../../components/ScreenHeader/CommonActions/HideValuesAction';
 import Text from '../../components/Text';
 import AppContext from '../../contexts/AppContext';
-import { Category } from '../../models';
-import { transactionRepository } from '../../repositories';
+import useMonthlyTransactions from '../../hooks/useMonthlyTransactions';
 import { StackRouteParamList } from '../../routes/stack.routes';
-import { range } from '../../utils/array';
-import { getCategoryById } from '../../utils/category';
-import { checkCurrentYear, CURRENT_MONTH, getCurrentYear } from '../../utils/date';
+import { getCategoryById, getDefaultCategoryByType } from '../../utils/category';
+import { checkCurrentYear, getCurrentYear } from '../../utils/date';
+import { getTransactionCategoryId } from '../../utils/transaction';
 import AnnualBalanceItem from './AnnualBalanceItem';
 import {
   HorizontalBarContainer,
@@ -39,17 +37,35 @@ const History: React.FC<NativeStackScreenProps<StackRouteParamList, 'categoryHis
   route,
   navigation,
 }) => {
-  const categoryId = route.params?.categoryId;
+  const { categoryId, type } = route.params;
 
-  const [isLoading, setLoading] = useState(false);
-  const [monthData, setMonthData] = useState([] as MonthData[]);
-  const [page, setPage] = useState(0);
+  const { months, isLoading, loadMore, refresh } = useMonthlyTransactions(ITEMS_PER_PAGE);
 
   const { setDate } = useContext(AppContext);
 
   const theme = useTheme();
 
-  const category = getCategoryById(categoryId) as Category;
+  const category = useMemo(
+    () => getCategoryById(categoryId) ?? getDefaultCategoryByType(type ?? 'EXPENSE'),
+    [categoryId, type],
+  );
+
+  const monthData = useMemo<MonthData[]>(
+    () =>
+      months.map(({ date, transactions }) => {
+        const amount = transactions
+          .filter(
+            (transaction) =>
+              !transaction.ignore &&
+              getTransactionCategoryId(transaction) === categoryId &&
+              (!type || transaction.type === type),
+          )
+          .reduce((total, transaction) => total + Math.abs(transaction.amount), 0);
+
+        return { date, amount };
+      }),
+    [months, categoryId, type],
+  );
 
   const maxAmount = useMemo(() => {
     return monthData.reduce((currentMax, item) => Math.max(currentMax, item.amount), 0);
@@ -80,70 +96,13 @@ const History: React.FC<NativeStackScreenProps<StackRouteParamList, 'categoryHis
     }, [] as CategoryAnnualBalance[]);
   }, [monthData]);
 
-  const fetchPage = useCallback(async () => {
-    if (isLoading) {
-      return;
-    }
-
-    setLoading(true);
-
-    const dates = range(ITEMS_PER_PAGE).map((i) =>
-      CURRENT_MONTH.clone().subtract(i + page * ITEMS_PER_PAGE, 'months'),
-    );
-
-    try {
-      const results = await Promise.all(
-        dates.map((date) =>
-          transactionRepository.getTransactions({
-            interval: {
-              startDate: date.startOf('month').toDate(),
-              endDate: date.endOf('month').toDate(),
-            },
-            order: {
-              by: 'date',
-              direction: 'desc',
-            },
-            categoryId,
-          }),
-        ),
-      );
-
-      const newDatas: MonthData[] = results.map((transactions, index) => {
-        const amount = transactions
-          .filter((transaction) => !transaction.ignore)
-          .reduce((total, transaction) => total + Math.abs(transaction.amount), 0);
-
-        return { date: dates[index], amount };
-      });
-
-      setMonthData((current) => (page === 0 ? newDatas : [...current, ...newDatas]));
-      setPage((prev) => prev + 1);
-    } catch (error) {
-      Toast.show({ type: 'error', text1: 'Não foi possível obter as transações!' });
-    }
-
-    setLoading(false);
-  }, [categoryId, isLoading, page]);
-
-  useEffect(() => {
-    if (page === 0) {
-      fetchPage();
-    }
-  }, [page, fetchPage]);
-
   const handleItemPress = useCallback(
     (item: MonthData) => {
-      navigation.navigate('transactions', { categoryId });
+      navigation.navigate('transactions', { categoryId, type });
       setDate(item.date);
     },
-    [categoryId, navigation, setDate],
+    [categoryId, type, navigation, setDate],
   );
-
-  const handleLoadMore = useCallback(async () => {
-    setLoading(true);
-    await fetchPage();
-    setLoading(false);
-  }, [fetchPage]);
 
   const renderItem = useCallback(
     ({ item }: ListRenderItemInfo<MonthData>) => {
@@ -187,19 +146,14 @@ const History: React.FC<NativeStackScreenProps<StackRouteParamList, 'categoryHis
   const renderFooter = useCallback(
     () =>
       monthData.length > 0 ? (
-        <StyledButton onPress={handleLoadMore} isLoading={isLoading}>
+        <StyledButton onPress={loadMore} isLoading={isLoading}>
           <Text typography="title" color="textWhite">
             Ver mais
           </Text>
         </StyledButton>
       ) : null,
-    [handleLoadMore, isLoading, monthData],
+    [loadMore, isLoading, monthData],
   );
-
-  const handleRefresh = useCallback(async () => {
-    setPage(0);
-    fetchPage();
-  }, [fetchPage]);
 
   return (
     <ScreenContainer>
@@ -208,7 +162,7 @@ const History: React.FC<NativeStackScreenProps<StackRouteParamList, 'categoryHis
         refreshControl={
           <RefreshControl
             refreshing={isLoading}
-            onRefresh={handleRefresh}
+            onRefresh={refresh}
             colors={[theme.colors.primary]}
           />
         }
