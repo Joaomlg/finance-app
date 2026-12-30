@@ -1,5 +1,12 @@
 # Changelog
 
+## [3.2.1](https://github.com/Joaomlg/finance-app/compare/3.2.0...3.2.1) (2026-12-30)
+
+
+### Bug Fixes
+
+* use Node 22 in the release pipeline ([#44](https://github.com/Joaomlg/finance-app/issues/44)) ([49c14ee](https://github.com/Joaomlg/finance-app/commit/49c14ee77d8ad4e954da44ff531f43b3abb38761))
+
 ## [3.2.0](https://github.com/Joaomlg/finance-app/compare/3.1.0...3.2.0) (2026-12-30)
 
 
