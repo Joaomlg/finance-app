@@ -5,7 +5,7 @@ name: PR Title
 # drives release-please versioning — so it must follow the convention.
 on:
   pull_request:
-    types: [opened, edited, reopened]
+    types: [opened, edited, reopened, synchronize]
 
 permissions:
   pull-requests: read
