@@ -5,6 +5,7 @@ import ScreenFloatingButton from '../../components/ScreenFloatingButton';
 import ScreenHeader from '../../components/ScreenHeader';
 import HideValuesAction from '../../components/ScreenHeader/CommonActions/HideValuesAction';
 import ScreenTabs, { TabProps } from '../../components/ScreenTabs';
+import TransactionList from '../../components/TransactionList';
 import AppContext from '../../contexts/AppContext';
 import useBottomSheet from '../../hooks/useBottomSheet';
 import { Category, CategoryType, Transaction, TransactionType } from '../../models';
@@ -20,7 +21,6 @@ import {
   TransactionFilters,
 } from '../../utils/transaction';
 import TransactionFilterSheet from './TransactionFilterSheet';
-import TransactionList from './TransactionList';
 
 const TAB_KEY_BY_TYPE: Record<CategoryType, string> = {
   INCOME: 'incomes',

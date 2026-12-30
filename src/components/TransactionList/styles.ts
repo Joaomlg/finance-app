@@ -1,8 +1,8 @@
 import { FlatList, FlatListProps } from 'react-native';
 import styled from 'styled-components/native';
-import TransactionListItem from '../../../components/TransactionListItem';
-import { Transaction } from '../../../models';
-import Divider from '../../../components/Divider';
+import TransactionListItem from '../TransactionListItem';
+import { Transaction } from '../../models';
+import Divider from '../Divider';
 
 export const StyledFlatList = styled(
   FlatList as new (props: FlatListProps<Transaction>) => FlatList<Transaction>,

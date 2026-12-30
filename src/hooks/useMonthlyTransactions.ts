@@ -10,7 +10,6 @@ export type MonthTransactions = {
   transactions: Transaction[];
 };
 
-// Stops at the first month not loaded, because the history cannot have gaps
 const countLoadedMonths = (transactionsByMonth: TransactionsByMonth) => {
   const month = CURRENT_MONTH.clone();
   let count = 0;

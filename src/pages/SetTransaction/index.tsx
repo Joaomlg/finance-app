@@ -42,7 +42,7 @@ const SetTransaction: React.FC<NativeStackScreenProps<StackRouteParamList, 'setT
     resolver: useYupValidationResolver(transactionSchema),
   });
 
-  const { wallets, walletGroups, transactions, createTransaction, updateTransaction } =
+  const { wallets, walletGroups, getTransactionById, createTransaction, updateTransaction } =
     useContext(AppContext);
   const { openBottomSheet, closeBottomSheet } = useBottomSheet();
 
@@ -167,9 +167,9 @@ const SetTransaction: React.FC<NativeStackScreenProps<StackRouteParamList, 'setT
     navigation.goBack();
   };
 
-  useEffect(() => {
-    const transaction = transactions.find(({ id }) => id === transactionId);
+  const transaction = getTransactionById(transactionId);
 
+  useEffect(() => {
     if (isEditing && transaction) {
       reset(transaction);
     }
@@ -178,7 +178,7 @@ const SetTransaction: React.FC<NativeStackScreenProps<StackRouteParamList, 'setT
       const initialData = { updateWalletBalance: true } as Transaction;
       reset(initialData);
     }
-  }, [isEditing, reset, transactionId, transactions]);
+  }, [isEditing, reset, transaction]);
 
   return (
     <>

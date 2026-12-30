@@ -20,6 +20,7 @@ export declare global {
       transactions:
         | { categoryId?: string; walletId?: string; type?: 'EXPENSE' | 'INCOME' }
         | undefined;
+      newTransactions: undefined;
       transaction: { transactionId: string };
       setTransaction: { transactionType: string; transactionId?: string };
       history: undefined;

@@ -7,6 +7,7 @@ import LoadingModal from '../components/LoadingModal';
 import { Transaction, Wallet, WalletGroup } from '../models';
 import Provider from '../models/provider';
 import { transactionRepository, walletGroupRepository, walletRepository } from '../repositories';
+import { navigationRef } from '../routes/navigationRef';
 import { getProviderService } from '../services/providerServiceFactory';
 import { getMonthKey, NOW } from '../utils/date';
 import { RecursivePartial } from '../utils/type';
@@ -42,7 +43,7 @@ export type AppContextValue = {
   deleteWalletGroup: (walletGroup: WalletGroup) => Promise<void>;
 
   transactions: Transaction[];
-  fetchTransactions: () => Promise<void>;
+  fetchTransactions: (month?: Moment) => Promise<void>;
   fetchingTransactions: boolean;
   createTransaction: (transaction: Transaction) => Promise<void>;
   updateTransaction: (
@@ -51,6 +52,8 @@ export type AppContextValue = {
     updateWalletBalance: boolean,
   ) => Promise<void>;
   deleteTransaction: (transaction: Transaction) => Promise<void>;
+  getTransactionById: (id?: string) => Transaction | undefined;
+  newTransactions: Transaction[];
   incomeTransactions: Transaction[];
   totalIncomes: number;
   expenseTransactions: Transaction[];
@@ -70,6 +73,8 @@ type MonthSubscription = {
   unsubscribe: () => void;
   loaded: Promise<void>;
 };
+
+const NEW_TRANSACTIONS_TOAST_DURATION_MS = 8000;
 
 const NO_TRANSACTIONS: Transaction[] = [];
 
@@ -108,6 +113,34 @@ export const AppContextProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   const transactions = selectedMonthTransactions ?? NO_TRANSACTIONS;
   const fetchingTransactions =
     updatingTransactions || (loadingSelectedMonth && !selectedMonthTransactions);
+
+  const [syncedTransactions, setSyncedTransactions] = useState<Record<string, Transaction>>({});
+  const [syncErrorVisible, setSyncErrorVisible] = useState(false);
+  const announcedTransactionsCount = useRef(0);
+
+  const transactionById = useMemo(
+    () =>
+      new Map(
+        [...Object.values(syncedTransactions), ...Object.values(transactionsByMonth).flat()].map(
+          (transaction) => [transaction.id, transaction],
+        ),
+      ),
+    [syncedTransactions, transactionsByMonth],
+  );
+
+  const getTransactionById = useCallback(
+    (id?: string) => (id ? transactionById.get(id) : undefined),
+    [transactionById],
+  );
+
+  const newTransactions = useMemo(() => {
+    const walletIds = new Set(wallets.map(({ id }) => id));
+
+    return Object.values(syncedTransactions)
+      .filter(({ walletId }) => walletIds.has(walletId))
+      .map((transaction) => transactionById.get(transaction.id) ?? transaction)
+      .sort((a, b) => b.date.getTime() - a.date.getTime());
+  }, [syncedTransactions, transactionById, wallets]);
 
   const totalBalance = useMemo(
     () =>
@@ -210,12 +243,23 @@ export const AppContextProvider: React.FC<{ children: React.ReactNode }> = ({ ch
           !walletGroup.updateDisabled,
           (values) => walletGroupRepository.updateWalletGroup(walletGroup.id, values),
           walletRepository.updateWalletsBatch,
-          transactionRepository.securelySetTransactionsBatch,
+          async (transactions) => {
+            const created = await transactionRepository.syncTransactionsBatch(transactions);
+
+            if (created.length > 0) {
+              setSyncedTransactions((current) => ({
+                ...current,
+                ...Object.fromEntries(created.map((item) => [item.id, item])),
+              }));
+            }
+          },
         );
       } catch (error) {
+        setSyncErrorVisible(true);
         Toast.show({
           type: 'error',
           text1: `Erro ao sincronizar conexão "${walletGroup.name}"!`,
+          onHide: () => setSyncErrorVisible(false),
         });
       }
 
@@ -402,11 +446,11 @@ export const AppContextProvider: React.FC<{ children: React.ReactNode }> = ({ ch
     [loadMonths],
   );
 
-  const fetchTransactions = async () => {
+  const fetchTransactions = async (month = date) => {
     setFetchingTransactions(true);
 
     try {
-      await refreshMonths([date]);
+      await refreshMonths([month]);
     } catch (error) {
       Toast.show({ type: 'error', text1: 'Não foi possível obter informações das transações!' });
     }
@@ -436,6 +480,11 @@ export const AppContextProvider: React.FC<{ children: React.ReactNode }> = ({ ch
 
     try {
       await transactionRepository.updateTransaction(id, values, updateWalletBalance);
+
+      if (values.date) {
+        loadMonths([moment(values.date as Date)]).catch(() => undefined);
+      }
+
       Toast.show({ type: 'success', text1: 'Transação alterada com sucesso!' });
     } catch (error) {
       Toast.show({
@@ -547,6 +596,30 @@ export const AppContextProvider: React.FC<{ children: React.ReactNode }> = ({ ch
   }, [syncWalletGroup, walletGroups]);
 
   useEffect(() => {
+    const count = newTransactions.length;
+
+    if (isLoading || syncErrorVisible || count <= announcedTransactionsCount.current) {
+      return;
+    }
+
+    announcedTransactionsCount.current = count;
+
+    Toast.show({
+      type: 'success',
+      text1: count === 1 ? '1 nova transação' : `${count} novas transações`,
+      text2: 'Toque aqui para ver',
+      visibilityTime: NEW_TRANSACTIONS_TOAST_DURATION_MS,
+      onPress: () => {
+        Toast.hide();
+
+        if (navigationRef.isReady()) {
+          navigationRef.navigate('newTransactions');
+        }
+      },
+    });
+  }, [isLoading, newTransactions.length, syncErrorVisible]);
+
+  useEffect(() => {
     let isActive = true;
 
     const loadSelectedMonth = async () => {
@@ -610,6 +683,8 @@ export const AppContextProvider: React.FC<{ children: React.ReactNode }> = ({ ch
         createTransaction,
         updateTransaction,
         deleteTransaction,
+        getTransactionById,
+        newTransactions,
         incomeTransactions,
         expenseTransactions,
         totalIncomes,

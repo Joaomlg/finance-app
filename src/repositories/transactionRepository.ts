@@ -136,8 +136,29 @@ export const setTransaction = async (transaction: Transaction) => {
   });
 };
 
-export const securelySetTransactionsBatch = async (transactions: Transaction[]) =>
-  setTransactionsBatch(transactions, { merge: true });
+export const syncTransactionsBatch = async (transactions: Transaction[]) => {
+  if (transactions.length === 0) {
+    return [];
+  }
+
+  const snapshots = await Promise.all(
+    transactions.map(({ id }) => getTransactionReference(id).get()),
+  );
+
+  const values = transactions.map((transaction, index) => {
+    if (!snapshots[index].data()?.changed) {
+      return transaction;
+    }
+
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { amount, date, ...unchangedValues } = transaction;
+    return unchangedValues as Transaction;
+  });
+
+  await setTransactionsBatch(values, { merge: true });
+
+  return transactions.filter((_, index) => !snapshots[index].exists);
+};
 
 export const setTransactionsBatch = async (
   transactions: Transaction[],

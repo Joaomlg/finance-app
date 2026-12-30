@@ -1,10 +1,10 @@
 import moment from 'moment';
-import React, { useCallback, useRef } from 'react';
+import React, { useCallback } from 'react';
 import { ListRenderItemInfo, RefreshControl } from 'react-native';
 import { useTheme } from 'styled-components/native';
-import Money from '../../../components/Money';
-import Text from '../../../components/Text';
-import { Transaction } from '../../../models';
+import Money from '../Money';
+import Text from '../Text';
+import { Transaction } from '../../models';
 
 import {
   ListHeaderContainer,
@@ -17,7 +17,7 @@ import {
 
 export interface TransactionListProps {
   transactions: Transaction[];
-  reducedValue: number;
+  reducedValue?: number;
   isLoading?: boolean;
   onRefresh?: () => void;
 }
@@ -30,24 +30,22 @@ const TransactionList: React.FC<TransactionListProps> = ({
 }) => {
   const theme = useTheme();
 
-  const ItemDividerPreviousDateRef = useRef(moment(0));
-
   const renderHeaderComponent = useCallback(() => {
     return (
       <ListHeaderContainer>
         <Text typography="light" color="textLight">
           {transactions.length} transações
         </Text>
-        <Money typography="heading" value={reducedValue} />
+        {reducedValue !== undefined && <Money typography="heading" value={reducedValue} />}
       </ListHeaderContainer>
     );
   }, [transactions, reducedValue]);
 
-  const renderListItemSeparator = useCallback((transaction: Transaction, index: number) => {
-    const date = moment(transaction.date).startOf('day');
+  const renderListItemSeparator = useCallback(
+    (transaction: Transaction, previous?: Transaction) => {
+      const date = moment(transaction.date);
 
-    const component =
-      index === 0 || date.isBefore(ItemDividerPreviousDateRef.current, 'day') ? (
+      return !previous || !date.isSame(previous.date, 'day') ? (
         <ListSeparatorContainer>
           <ListSeparatorDate>
             <Text typography="title" color="textLight">
@@ -65,22 +63,20 @@ const TransactionList: React.FC<TransactionListProps> = ({
       ) : (
         <></>
       );
-
-    ItemDividerPreviousDateRef.current = date;
-
-    return component;
-  }, []);
+    },
+    [],
+  );
 
   const renderItem = useCallback(
     ({ item, index }: ListRenderItemInfo<Transaction>) => {
       return (
         <>
-          {renderListItemSeparator(item, index)}
+          {renderListItemSeparator(item, transactions[index - 1])}
           <StyledTransactionListItem key={index} item={item} />
         </>
       );
     },
-    [renderListItemSeparator],
+    [renderListItemSeparator, transactions],
   );
 
   return (

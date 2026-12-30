@@ -11,6 +11,7 @@ import History from '../pages/History';
 import Home from '../pages/Home';
 import ManualConnect from '../pages/ManualConnect';
 import Settings from '../pages/Settings';
+import NewTransactions from '../pages/NewTransactions';
 import SetTransaction from '../pages/SetTransaction';
 import SetWallet from '../pages/SetWallet';
 import TransactionDetail from '../pages/TransactionDetail';
@@ -28,6 +29,7 @@ export type StackRouteParamList = {
   'connect/belvo': { updateConnectionId?: string };
   manualConnect: undefined;
   transactions: { categoryId?: string; walletId?: string; type?: CategoryType } | undefined;
+  newTransactions: undefined;
   transaction: { transactionId: string };
   setTransaction: { transactionType: string; transactionId?: string };
   history: undefined;
@@ -52,6 +54,7 @@ const StackRoutes: React.FC = () => {
         <Screen name="connect/belvo" component={BelvoConnect} />
         <Screen name="manualConnect" component={ManualConnect} />
         <Screen name="transactions" component={Transactions} />
+        <Screen name="newTransactions" component={NewTransactions} />
         <Screen name="transaction" component={TransactionDetail} />
         <Screen name="setTransaction" component={SetTransaction} />
         <Screen name="history" component={History} />
