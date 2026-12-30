@@ -61,6 +61,13 @@ const Settings: React.FC = () => {
           onPress={() => navigation.navigate('categories')}
         />
         <Divider />
+        <RowContent
+          leftIcon="receipt-long"
+          text="Novas transações"
+          rightIcon="chevron-right"
+          onPress={() => navigation.navigate('newTransactions')}
+        />
+        <Divider />
         <RowContent leftIcon="download" text="Exportar transações" onPress={handleExport} />
       </ScreenContent>
     </ScreenContainer>

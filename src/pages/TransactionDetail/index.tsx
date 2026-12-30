@@ -30,14 +30,14 @@ const TransactionDetail: React.FC<NativeStackScreenProps<StackRouteParamList, 't
   const {
     wallets,
     walletGroups,
-    transactions,
+    getTransactionById,
     fetchingTransactions,
     fetchTransactions,
     updateTransaction,
     deleteTransaction,
   } = useContext(AppContext);
 
-  const transaction = transactions.find(({ id }) => id === route.params.transactionId);
+  const transaction = getTransactionById(route.params.transactionId);
 
   if (!transaction) {
     setTimeout(() => {
@@ -115,7 +115,10 @@ const TransactionDetail: React.FC<NativeStackScreenProps<StackRouteParamList, 't
 
   return (
     <>
-      <ScreenContainer refreshing={fetchingTransactions} onRefresh={fetchTransactions}>
+      <ScreenContainer
+        refreshing={fetchingTransactions}
+        onRefresh={() => fetchTransactions(moment(transaction.date))}
+      >
         <ScreenHeader title="Detalhes" actions={[HideValuesAction()]} />
         <ScreenContent>
           <BottomHeader>
