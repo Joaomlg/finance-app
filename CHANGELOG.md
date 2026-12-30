@@ -1,5 +1,13 @@
 # Changelog
 
+## [3.2.0](https://github.com/Joaomlg/finance-app/compare/3.1.0...3.2.0) (2026-12-30)
+
+
+### Features
+
+* show history and transactions for uncategorized slices ([#41](https://github.com/Joaomlg/finance-app/issues/41)) ([46646cd](https://github.com/Joaomlg/finance-app/commit/46646cd6b98f74a29b181826300cfefcaf308132))
+* show the new transactions created by a sync ([#43](https://github.com/Joaomlg/finance-app/issues/43)) ([bbad689](https://github.com/Joaomlg/finance-app/commit/bbad689714095c41f0ac1b54c9ace8f651e6c16c))
+
 ## [3.1.0](https://github.com/Joaomlg/finance-app/compare/3.0.2...3.1.0) (2026-07-27)
 
 
