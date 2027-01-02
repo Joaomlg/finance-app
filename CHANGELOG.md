@@ -1,5 +1,18 @@
 # Changelog
 
+## [3.3.0](https://github.com/Joaomlg/finance-app/compare/3.2.1...3.3.0) (2027-01-02)
+
+
+### Features
+
+* categorize synced Pluggy transactions automatically ([#48](https://github.com/Joaomlg/finance-app/issues/48)) ([ed7af66](https://github.com/Joaomlg/finance-app/commit/ed7af6676db6c177b29a10e705a2185850d25ae9))
+
+
+### Bug Fixes
+
+* migrate Pluggy transactions to the v2 endpoint ([#46](https://github.com/Joaomlg/finance-app/issues/46)) ([46fbddd](https://github.com/Joaomlg/finance-app/commit/46fbddd24752feeec393dc4be89f4c1a2ed5746e))
+* prevent crash when changing the month on the home screen ([#49](https://github.com/Joaomlg/finance-app/issues/49)) ([5e682e3](https://github.com/Joaomlg/finance-app/commit/5e682e33eea609830b986d5733a09dc8d2020e93))
+
 ## [3.2.1](https://github.com/Joaomlg/finance-app/compare/3.2.0...3.2.1) (2026-12-30)
 
 
