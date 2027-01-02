@@ -146,13 +146,18 @@ export const syncTransactionsBatch = async (transactions: Transaction[]) => {
   );
 
   const values = transactions.map((transaction, index) => {
-    if (!snapshots[index].data()?.changed) {
+    const savedTransaction = snapshots[index].data();
+
+    if (!savedTransaction) {
       return transaction;
     }
 
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { amount, date, ...unchangedValues } = transaction;
-    return unchangedValues as Transaction;
+    return {
+      ...transaction,
+      categoryId: undefined,
+      amount: savedTransaction.changed ? undefined : transaction.amount,
+      date: savedTransaction.changed ? undefined : transaction.date,
+    } as Transaction;
   });
 
   await setTransactionsBatch(values, { merge: true });

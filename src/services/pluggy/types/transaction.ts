@@ -89,6 +89,7 @@ export type Transaction = {
   currencyCode: CurrencyCode;
   /** Assigned category of the transaction. */
   category?: string;
+  categoryId?: string | null;
   /** Status of the transaction, default to `POSTED` */
   status?: TransactionStatus;
   /** Code provided by the financial institution for the transaction type, not unique. */

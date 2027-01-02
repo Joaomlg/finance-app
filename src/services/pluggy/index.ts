@@ -7,6 +7,7 @@ import {
 } from '../../models';
 import { IProviderService } from '../providerService.interface';
 import { RecursivePartial } from '../../utils/type';
+import { getCategoryIdFromPluggy } from './categoryMapping';
 import { PluggyClient } from './client';
 import { Account, Item, Transaction as PluggyTransaction } from './types';
 
@@ -160,14 +161,18 @@ export class PluggyService implements IProviderService {
       balance: account.balance,
     } as Wallet);
 
-  private buildTransaction = (transaction: PluggyTransaction, accountId: string) =>
-    ({
+  private buildTransaction = (transaction: PluggyTransaction, accountId: string) => {
+    const type = transaction.type === 'CREDIT' ? 'INCOME' : 'EXPENSE';
+
+    return {
       id: transaction.id,
       description: transaction.description,
       date: new Date(transaction.date),
       amount: Math.abs(transaction.amount),
-      type: transaction.type === 'CREDIT' ? 'INCOME' : 'EXPENSE',
+      type,
       walletId: accountId,
+      categoryId: getCategoryIdFromPluggy(transaction.categoryId, type),
       updateWalletBalance: false,
-    } as Transaction);
+    } as Transaction;
+  };
 }

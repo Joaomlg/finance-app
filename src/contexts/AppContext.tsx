@@ -208,7 +208,9 @@ export const AppContextProvider: React.FC<{ children: React.ReactNode }> = ({ ch
       connectionId,
       walletGroupRepository.setWalletGroup,
       walletRepository.setWalletsBatch,
-      transactionRepository.setTransactionsBatch,
+      async (transactions) => {
+        await transactionRepository.syncTransactionsBatch(transactions);
+      },
     );
 
     setLoading(false);
