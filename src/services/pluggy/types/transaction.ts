@@ -1,4 +1,4 @@
-import { CurrencyCode, PageFilters } from './common';
+import { CurrencyCode } from './common';
 
 export const TRANSACTION_TYPES = ['DEBIT', 'CREDIT'] as const;
 
@@ -61,12 +61,12 @@ export type TransactionMerchantData = {
   category?: string;
 };
 
-export type TransactionFilters = PageFilters & {
-  /** Filter less than date. Format can be ISO Date or 'YYYY-MM-dd' string. */
-  to?: string;
-  /** Filter greater than date. Format can be ISO Date, or 'YYYY-MM-dd' string. */
-  from?: string;
-  /** Filter greater than createdAt. Format (yyyy-mm-ddThh:mm:ss.000Z) */
+export type TransactionFilters = {
+  /** Filter less than or equal to date. Format can be ISO Date or 'YYYY-MM-dd' string. */
+  dateTo?: string;
+  /** Filter greater than or equal to date. Format can be ISO Date, or 'YYYY-MM-dd' string. */
+  dateFrom?: string;
+  /** Filter greater than or equal to createdAt. Cannot be combined with dateFrom. Format (yyyy-mm-ddThh:mm:ss.000Z) */
   createdAtFrom?: string;
 };
 

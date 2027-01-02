@@ -8,12 +8,10 @@ import {
 import { IProviderService } from '../providerService.interface';
 import { RecursivePartial } from '../../utils/type';
 import { PluggyClient } from './client';
-import { Account, Item, PageResponse, Transaction as PluggyTransaction } from './types';
+import { Account, Item, Transaction as PluggyTransaction } from './types';
 
 export * from './client';
 export * from './types';
-
-const DEFAULT_PAGE_SIZE = 100;
 
 const CONNECTORS_WITHOUT_UPDATE = ['MeuPluggy'];
 
@@ -106,22 +104,21 @@ export class PluggyService implements IProviderService {
     createTransactionsCallback: (transactions: Transaction[]) => Promise<void>,
     startDate?: Date,
   ) => {
-    let transactions: PageResponse<PluggyTransaction>;
-    let page = 1;
+    let response = await this.client.fetchTransactions(accountId, {
+      createdAtFrom: startDate?.toISOString(),
+    });
 
-    do {
-      transactions = await this.client.fetchTransactions(accountId, {
-        pageSize: DEFAULT_PAGE_SIZE,
-        page,
-        createdAtFrom: startDate?.toISOString(),
-      });
+    await createTransactionsCallback(
+      response.results.map((transaction) => this.buildTransaction(transaction, accountId)),
+    );
+
+    while (response.next) {
+      response = await this.client.fetchNextTransactions(response.next);
 
       await createTransactionsCallback(
-        transactions.results.map((transaction) => this.buildTransaction(transaction, accountId)),
+        response.results.map((transaction) => this.buildTransaction(transaction, accountId)),
       );
-
-      page++;
-    } while (transactions.results.length !== 0);
+    }
   };
 
   private buildNewWalletGroup = (item: Item, totalInvestmentsAmount?: number) =>
