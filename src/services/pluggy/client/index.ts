@@ -5,6 +5,7 @@ import {
   Connector,
   ConnectorFilters,
   CreateItemOptions,
+  CursorResponse,
   Investment,
   InvestmentType,
   Item,
@@ -62,6 +63,13 @@ export class PluggyClient extends BaseApi {
   }
 
   async fetchTransactions(accountId: string, options: TransactionFilters = {}) {
-    return this.getRequest<PageResponse<Transaction>>('/transactions', { ...options, accountId });
+    return this.getRequest<CursorResponse<Transaction>>('/v2/transactions', {
+      ...options,
+      accountId,
+    });
+  }
+
+  async fetchNextTransactions(next: string) {
+    return this.getRequest<CursorResponse<Transaction>>(`/v2/transactions${next}`);
   }
 }

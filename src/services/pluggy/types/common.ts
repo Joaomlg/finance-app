@@ -31,6 +31,11 @@ export type PageResponse<T> = {
   totalPages: number;
 };
 
+export type CursorResponse<T> = {
+  results: T[];
+  next: string | null;
+};
+
 export type PageFilters = {
   /** Page to retrieve, this calculates the offset */
   page?: number;
